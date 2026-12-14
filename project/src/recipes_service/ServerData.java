@@ -155,6 +155,37 @@ public class ServerData {
 	public synchronized void removeRecipe(String recipeTitle){
 		System.err.println("Error: removeRecipe method (recipesService.serverData) not yet implemented");
 	}
+
+	public synchronized TimestampVector getSummaryClone() {
+		return (this.summary != null) ? this.summary.clone() : null;
+	}
+
+	public synchronized TimestampMatrix getAckClone() {
+		return (this.ack != null) ? this.ack.clone() : null;
+	}
+
+	public synchronized void applyOperation(Operation op) {
+		if (op == null || op.getTimestamp() == null) {
+			return;
+		}
+		Timestamp ts = op.getTimestamp();
+		if (this.summary != null) {
+			Timestamp last = this.summary.getLast(ts.getHostid());
+			if (last != null && ts.compare(last) <= 0) {
+				return;
+			}
+		}
+
+		if (this.log != null && this.log.add(op)) {
+			if (this.summary != null) {
+				this.summary.updateTimestamp(ts);
+			}
+			if (op.getType() == OperationType.ADD && op instanceof AddOperation) {
+				AddOperation addOp = (AddOperation) op;
+				this.recipes.add(addOp.getRecipe());
+			}
+		}
+	}
 	
 	private synchronized void purgeTombstones(){
 		if (ack == null){
