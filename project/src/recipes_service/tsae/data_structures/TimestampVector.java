@@ -69,7 +69,14 @@ public class TimestampVector implements Serializable{
 	public synchronized void updateTimestamp(Timestamp timestamp){
 		LSimLogger.log(Level.TRACE, "Updating the TimestampVectorInserting with the timestamp: "+timestamp);
 
-		timestampVector.put(timestamp.getHostid(), timestamp);
+		// get hostID from timestamp and 
+		String host = timestamp.getHostid();
+		Timestamp current = timestampVector.get(host);
+		
+		// if current is not null and compare current with time stamp value with operation a-b
+		if (current != null && current.compare(timestamp) < 0) {
+			timestampVector.put(host, timestamp); //set in the vector new timestamp value
+		}
 	}
 
 	/**
