@@ -74,28 +74,44 @@ public class TSAESessionPartnerSide extends Thread{
 			LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] TSAE session");
 			LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] received message: "+ msg);
 			if (msg.type() == MsgType.AE_REQUEST){
-				// ...
+				// store originator's summary and ack
+				MessageAErequest originatorRequest = (MessageAErequest) msg;
+				TimestampVector originatorSummary = originatorRequest.getSummary();
+				
+				// get the operations that have not been seen by the originator
+				List<Operation> operationsToSend;
+				TimestampVector localSummary;
+				TimestampMatrix localAck;
+				synchronized (serverData){
+					operationsToSend = serverData.getLog().listNewer(originatorSummary);
+					localSummary = (serverData.getSummary() != null) ? serverData.getSummary().clone() : null;
+					localAck = (serverData.getAck() != null) ? serverData.getAck().clone() : null;
+				}
 				
 	            // send operations
 					// ...
-					out.writeObject(msg);
+				for (Operation op : operationsToSend){
+					msg = new MessageOperation(op);
 					msg.setSessionNumber(current_session_number);
+					out.writeObject(msg);
 					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
-
+				}
 
 				// send to originator: local's summary and ack
-				TimestampVector localSummary = null;
-				TimestampMatrix localAck = null;
+				/*TimestampVector localSummary = null;
+				TimestampMatrix localAck = null;*/
 				msg = new MessageAErequest(localSummary, localAck);
 				msg.setSessionNumber(current_session_number);
 	 	        out.writeObject(msg);
 				LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
 
 	            // receive operations
+				List<Operation> operations = new Vector<Operation>();
 				msg = (Message) in.readObject();
 				LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] received message: "+ msg);
 				while (msg.type() == MsgType.OPERATION){
 					// ...
+					operations.add(((MessageOperation)msg).getOperation());
 					msg = (Message) in.readObject();
 					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] received message: "+ msg);
 				}
@@ -107,6 +123,12 @@ public class TSAESessionPartnerSide extends Thread{
 					msg.setSessionNumber(current_session_number);
 		            out.writeObject(msg);					
 					LSimLogger.log(Level.TRACE, "[TSAESessionPartnerSide] [session: "+current_session_number+"] sent message: "+ msg);
+
+					synchronized (serverData){
+						for (Operation op : operations){
+							serverData.applyOperation(op);
+						}
+					}
 				}
 				
 			}
