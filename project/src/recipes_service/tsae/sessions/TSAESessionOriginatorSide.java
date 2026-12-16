@@ -101,8 +101,9 @@ public class TSAESessionOriginatorSide extends TimerTask{
 			TimestampMatrix localAck;
 			//accedim a les estructures de dades de TSAE amb un synchronized per evitar moficacions concurrents
 			synchronized (serverData){
-				localSummary = (serverData.getSummary() != null) ? serverData.getSummary().clone() : null;
-				localAck = (serverData.getAck() != null) ? serverData.getAck().clone() : null;
+				serverData.updateLocalAck();
+				localSummary = serverData.getSummary().clone();
+				localAck = serverData.getAck().clone();
 			}
 
 			// Send to partner: local's summary and ack
@@ -141,9 +142,6 @@ public class TSAESessionOriginatorSide extends TimerTask{
 		            out.writeObject(msg);					
 					LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
 				}
-				msg.setSessionNumber(current_session_number);
-				out.writeObject(msg);
-				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
 
 				// send and "end of TSAE session" message
 				msg = new MessageEndTSAE();  
@@ -155,12 +153,8 @@ public class TSAESessionOriginatorSide extends TimerTask{
 				msg = (Message) in.readObject();
 				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);
 				if (msg.type() == MsgType.END_TSAE){
-					// update local state with the received operations
-					synchronized (serverData){
-						for (Operation op : operations){
-							serverData.applyOperation(op);
-						}
-					} 
+					// update local state and purge the log
+					serverData.endTSAESession(operations, partnerRequest.getAck());
 				}
 
 			}			
