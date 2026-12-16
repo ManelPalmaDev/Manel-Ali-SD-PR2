@@ -126,7 +126,8 @@ public class Log implements Serializable{
 		for (Map.Entry<String, List<Operation>> entry : log.entrySet()){
 			Timestamp lastAcked = min.getLast(entry.getKey());
 			if (lastAcked == null || lastAcked.isNullTimestamp()){
-				continue; 
+				continue;
+			}
 			Iterator<Operation> it = entry.getValue().iterator();
 			while (it.hasNext() && it.next().getTimestamp().compare(lastAcked) <= 0){
 				it.remove();
