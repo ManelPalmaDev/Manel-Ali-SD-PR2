@@ -99,19 +99,21 @@ public class TSAESessionOriginatorSide extends TimerTask{
 
 			TimestampVector localSummary;
 			TimestampMatrix localAck;
-			//accedim a les estructures de dades de TSAE amb un synchronized per evitar moficacions concurrents
+			//access to the local summary and ack must be synchronized
 			synchronized (serverData){
 				localSummary = (serverData.getSummary() != null) ? serverData.getSummary().clone() : null;
 				localAck = (serverData.getAck() != null) ? serverData.getAck().clone() : null;
 			}
 
+			// 1. Send initial request with local summary and ack vectors
 			// Send to partner: local's summary and ack
 			Message	msg = new MessageAErequest(localSummary, localAck);
 			msg.setSessionNumber(current_session_number);
             out.writeObject(msg);
 			LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
 
-            // receive operations from partner
+			// 2. Receive operations missing from local state
+            // receive operations from partner and store them in a list
 			List<Operation> operations = new Vector<Operation>();
 			msg = (Message) in.readObject();
 			LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);
@@ -119,9 +121,10 @@ public class TSAESessionOriginatorSide extends TimerTask{
 				// Add the received operation to the list
 				operations.add(((MessageOperation)msg).getOperation());
 				msg = (Message) in.readObject();
-				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);
+				//LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);
 			}
 
+			// 3. Complete the exchange
             // receive partner's summary and ack
 			if (msg.type() == MsgType.AE_REQUEST){
 				// receive partner's summary and ack
@@ -139,18 +142,17 @@ public class TSAESessionOriginatorSide extends TimerTask{
 					msg = new MessageOperation(op);
 					msg.setSessionNumber(current_session_number);
 		            out.writeObject(msg);					
-					LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
+					//LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
 				}
-				msg.setSessionNumber(current_session_number);
-				out.writeObject(msg);
-				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
 
+				// Finalize session
 				// send and "end of TSAE session" message
 				msg = new MessageEndTSAE();  
 				msg.setSessionNumber(current_session_number);
 	            out.writeObject(msg);					
 				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] sent message: "+msg);
 
+				//Wait for partner's confirmation
 				// receive message to inform about the ending of the TSAE session
 				msg = (Message) in.readObject();
 				LSimLogger.log(Level.TRACE, "[TSAESessionOriginatorSide] [session: "+current_session_number+"] received message: "+msg);

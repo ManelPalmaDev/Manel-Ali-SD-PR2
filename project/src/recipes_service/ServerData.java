@@ -156,6 +156,9 @@ public class ServerData {
 		System.err.println("Error: removeRecipe method (recipesService.serverData) not yet implemented");
 	}
 
+	/*
+	 * Returns a clone of the summary timestamp vector or matrix to avoid concurrent modifications of the summary timestamp vector
+	 */
 	public synchronized TimestampVector getSummaryClone() {
 		return (this.summary != null) ? this.summary.clone() : null;
 	}
@@ -164,6 +167,7 @@ public class ServerData {
 		return (this.ack != null) ? this.ack.clone() : null;
 	}
 
+	// checks if the operation has already been applied to the server data structures. If not, applies it.
 	public synchronized void applyOperation(Operation op) {
 		if (op == null || op.getTimestamp() == null) {
 			return;
